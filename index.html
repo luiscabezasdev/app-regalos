@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Solo se ejecuta código de esta carpeta y solo se habla con Supabase. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://*.supabase.co; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Regalos en secreto</title><link rel="stylesheet" href="estilos.css"></head><body>
+<header><div class="w"><h1>Regalos en secreto</h1><p>Total gastado en regalos</p><div id="total">Oculto</div><p id="estado" role="status">Entra para ver las cuentas.</p></div></header>
+<main class="w">
+  <form id="entrar"><h2>Entrar</h2>
+    <label>Correo<input id="correo" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="pass" type="password" autocomplete="current-password" required></label>
+    <button class="p">Entrar</button></form>
+  <h2 id="hola" hidden></h2>
+  <p id="msg" role="status"></p>
+  <section id="cuentas" hidden><h2>Quién le devuelve a quién</h2><div id="pagos"></div><h2>Saldo de cada núcleo</h2><div id="saldos"></div></section>
+  <form id="abrir" hidden><h2>Abrir mi caja</h2><p class="soft" id="abrir-t"></p>
+    <label>Frase secreta<input id="frase" type="password" autocomplete="off"></label>
+    <label id="rep-l">Repite la frase<input id="rep" type="password" autocomplete="off"></label>
+    <button class="p">Abrir</button></form>
+  <form id="caja" hidden></form>
+  <details id="claves" hidden><summary>Cambiar mis claves</summary>
+    <form id="cambia-pass"><h2>Contraseña</h2><p class="soft">Es la que usas para entrar con tu correo.</p>
+      <label>Contraseña actual<input name="actual" type="password" autocomplete="current-password" required></label>
+      <label>Contraseña nueva (mínimo 10 caracteres)<input name="nueva" type="password" autocomplete="new-password" required></label>
+      <label>Repite la nueva<input name="rep" type="password" autocomplete="new-password" required></label>
+      <button>Cambiar contraseña</button></form>
+    <form id="cambia-frase"><h2>Frase secreta</h2><p class="soft">Es la que cifra tus valores. Se vuelven a cifrar con la frase nueva.</p>
+      <label>Frase actual<input name="actual" type="password" autocomplete="off" required></label>
+      <label>Frase nueva (mínimo 12 caracteres)<input name="nueva" type="password" autocomplete="off" required></label>
+      <label>Repite la nueva<input name="rep" type="password" autocomplete="off" required></label>
+      <button>Cambiar frase</button></form>
+  </details>
+  <button id="salir" hidden>Cerrar sesión</button>
+</main>
+<script src="vendor/supabase-2.120.0.js"></script><script src="config.js"></script><script src="cifrado.js"></script><script src="logica.js"></script><script src="app.js"></script>
+</body></html>

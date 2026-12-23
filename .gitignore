@@ -1,0 +1,15 @@
+# Regla: se ignora TODO, y abajo se permite solo lo que necesita GitHub Pages.
+/*
+
+# "!" significa "este sí". La app:
+!/index.html
+!/estilos.css
+!/config.js
+!/cifrado.js
+!/logica.js
+!/app.js
+!/vendor/
+
+# Para que Git y GitHub Pages funcionen bien:
+!/.gitignore
+!/.nojekyll
