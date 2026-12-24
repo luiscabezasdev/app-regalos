@@ -12,12 +12,33 @@
     <button class="p">Entrar</button></form>
   <h2 id="hola" hidden></h2>
   <p id="msg" role="status"></p>
-  <section id="cuentas" hidden><h2>Quién le devuelve a quién</h2><div id="pagos"></div><h2>Saldo de cada núcleo</h2><div id="saldos"></div></section>
+  <section id="cuentas" hidden><h2>Quién le devuelve a quién</h2><div id="pagos"></div><h2>Saldo de cada núcleo</h2><div id="saldos"></div>
+    <details id="tablero"><summary>Por qué dan estos resultados</summary>
+      <h2>¿Por qué paga o recibe?</h2><p class="soft">Toca un núcleo.</p>
+      <div class="r" id="t-nucleos"></div><div id="t-porque" aria-live="polite"></div>
+      <label>Cuánto puso ese núcleo (opcional, no se guarda ni se envía)<input id="t-puso" type="number" inputmode="numeric" min="0"></label>
+      <p class="nota" id="t-resta" aria-live="polite"></p>
+      <h2>¿De dónde salen las transferencias?</h2><div id="t-paso" aria-live="polite"></div>
+      <div class="r"><button type="button" id="t-atras">Paso anterior</button><button type="button" id="t-sigue">Paso siguiente</button></div>
+      <div id="t-saldos"></div>
+      <h2>¿Cómo se parte un regalo?</h2><p class="soft">Con un regalo inventado. Cambia los números.</p>
+      <div class="g"><label>Valor del regalo<input id="t-valor" type="number" inputmode="numeric" min="0" value="100000"></label>
+      <label>Núcleos que no aportan<select id="t-no"></select></label></div>
+      <p class="nota" id="t-ejemplo" aria-live="polite"></p>
+    </details></section>
   <form id="abrir" hidden><h2>Abrir mi caja</h2><p class="soft" id="abrir-t"></p>
     <label>Frase secreta<input id="frase" type="password" autocomplete="off"></label>
     <label id="rep-l">Repite la frase<input id="rep" type="password" autocomplete="off"></label>
     <button class="p">Abrir</button></form>
   <form id="caja" hidden></form>
+  <details id="copia" hidden><summary>Exportar o importar mis valores</summary>
+    <div class="cuerpo"><h2>Exportar</h2><p class="soft">Descarga un archivo JSON con lo que ves en pantalla. Va cifrado: sin tu frase secreta nadie lo puede leer.</p>
+      <button type="button" id="exportar">Descargar JSON</button></div>
+    <form id="importar"><h2>Importar</h2><p class="soft">Reemplaza lo que hay en pantalla. No se guarda hasta que pulses “Guardar cifrado”.</p>
+      <label>Archivo JSON<input name="archivo" type="file" accept=".json,application/json" required></label>
+      <label>Frase secreta que tenías al exportarlo<input name="frase" type="password" autocomplete="off" required></label>
+      <button>Cargar archivo</button></form>
+  </details>
   <details id="claves" hidden><summary>Cambiar mis claves</summary>
     <form id="cambia-pass"><h2>Contraseña</h2><p class="soft">Es la que usas para entrar con tu correo.</p>
       <label>Contraseña actual<input name="actual" type="password" autocomplete="current-password" required></label>
@@ -32,5 +53,5 @@
   </details>
   <button id="salir" hidden>Cerrar sesión</button>
 </main>
-<script src="vendor/supabase-2.120.0.js"></script><script src="config.js"></script><script src="cifrado.js"></script><script src="logica.js"></script><script src="app.js"></script>
+<script src="vendor/supabase-2.120.0.js"></script><script src="config.js"></script><script src="cifrado.js"></script><script src="logica.js"></script><script src="tablero.js"></script><script src="app.js"></script>
 </body></html>

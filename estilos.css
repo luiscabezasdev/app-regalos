@@ -6,7 +6,7 @@ h1,h2,p{margin:0;line-height:1.2}h1{font-size:clamp(30px,5vw,44px)}h2{font-size:
 header{background:var(--red);color:#fff;padding:28px 0}header .w{display:grid;gap:8px}#total{font-size:clamp(36px,9vw,68px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 main{display:grid;gap:22px;padding-block:28px 56px}main form,section{display:grid;gap:14px}.soft{color:var(--soft);font-size:15px}
 label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
-input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;width:100%}
+input,button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;width:100%}
 button{cursor:pointer;font-weight:500;width:auto;justify-self:start}.p{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.5}
 :focus-visible{outline:3px solid #e9a13b;outline-offset:2px}
 fieldset{border:1px solid var(--line);border-radius:12px;padding:14px;margin:0}legend{font-weight:600;padding-inline:6px}
@@ -14,4 +14,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;padding:14px;margin:0}l
 .fila{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border-bottom:1px solid var(--line);padding:10px 0}.fila b{font-variant-numeric:tabular-nums}
 .good{color:var(--good)}.bad{color:var(--bad)}.nota{background:var(--warn);padding:12px 14px;border-radius:8px}
 .puso{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
-details form{padding-top:16px}summary{cursor:pointer;font-weight:600;min-height:44px}
+.cuerpo,details form{display:grid;gap:14px;padding-top:16px}summary{cursor:pointer;font-weight:600;min-height:44px}
+details>:not(summary){margin-top:14px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink);cursor:pointer}.check input{width:22px;height:22px;min-height:0;flex:none;margin:0;accent-color:var(--red)}
+.quien{border-top:1px solid var(--line);padding-top:4px}.quien summary{padding-block:10px}.quien .g{gap:0 12px}.quien>:not(summary){margin-top:0}
+[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}.toca{background:var(--warn);padding-inline:10px}

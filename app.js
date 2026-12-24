@@ -5,6 +5,7 @@
   const fmt = n => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n);
   const di = (t, mal) => { $('#msg').textContent = t; $('#msg').className = mal ? 'bad' : 'good'; };
   const { pesos } = Logica;
+  const cajaVacia = () => ({ valores: {}, aportes: {}, exentos: familias.exentos || {} });
 
   // persistSession: false → al cerrar la pestaña no queda ninguna sesión guardada.
   const db = supabase.createClient(CONFIG.url, CONFIG.clave, { auth: { persistSession: false } });
@@ -24,9 +25,11 @@
     $('#estado').textContent = listo ? 'Los tres cargadores publicaron las cuentas.' : `${r.listos} de 3 cargadores han publicado.`;
     $('#cuentas').hidden = !listo;
     if (!listo) return;
+    const pagos = Logica.transferencias(r.saldos);
+    Tablero.pintar({ nucleos: familias.nuc, saldos: r.saldos, pagos, nombre, esc, fmt, pesos });
     const dif = Object.values(r.saldos).reduce((a, b) => a + b, 0);
     $('#pagos').innerHTML = (dif ? `<p class="nota">Las cuentas no cuadran: ${dif > 0 ? 'sobran' : 'faltan'} ${fmt(Math.abs(dif))} en los aportes.</p>` : '') +
-      (Logica.transferencias(r.saldos).map(p => `<div class="fila"><span>${esc(nombre(p.de))} le transfiere a ${esc(nombre(p.a))}</span><b>${fmt(p.v)}</b></div>`).join('') || '<p>Nadie debe nada.</p>');
+      (pagos.map(p => `<div class="fila"><span>${esc(nombre(p.de))} le transfiere a ${esc(nombre(p.a))}</span><b>${fmt(p.v)}</b></div>`).join('') || '<p>Nadie debe nada.</p>');
     $('#saldos').innerHTML = familias.nuc.map(n => { const s = r.saldos[n.id];
       return `<div class="fila"><span>${esc(n.name)}</span><b class="${s < 0 ? 'bad' : 'good'}">${s > 0 ? 'Le devuelven ' + fmt(s) : s < 0 ? 'Devuelve ' + fmt(-s) : 'Al día'}</b></div>`; }).join('');
   }
@@ -67,27 +70,61 @@
     b.disabled = true; di('Abriendo…');
     try {
       const sal = caja?.sal || Cifrado.nuevaSal(), k = await Cifrado.llave(frase, sal);
-      let datos = { valores: {}, aportes: {} };
-      if (caja) try { datos = await Cifrado.descifrar(k, caja); } catch { return di('Esa no es tu frase secreta.', 1); }
+      let datos = cajaVacia();
+      if (caja) try { datos = { ...datos, ...await Cifrado.descifrar(k, caja) }; } catch { return di('Esa no es tu frase secreta.', 1); }
       abierta = { sal, k, datos }; $('#frase').value = $('#rep').value = ''; $('#abrir').hidden = true; di('');
-      pintarCaja();
+      pintarCaja(datos); abierta.datos = leer(); $('#copia').hidden = false;
     } finally { b.disabled = false; }
   });
 
-  function pintarCaja() {
-    const { valores, aportes } = abierta.datos;
-    const campo = (t, id, n, v) => `<label>${esc(n)}<input type="number" inputmode="numeric" min="0" step="1" data-${t}="${esc(id)}" value="${pesos(v) || ''}"></label>`;
-    $('#caja').innerHTML = familias.nuc.filter(n => sesion.nucleos.includes(n.id)).map(n =>
+  const misNucleos = () => familias.nuc.filter(n => sesion.nucleos.includes(n.id));
+
+  // Un bloque por núcleo que paga, con las personas cuyos regalos cargo yo.
+  function bloqueExentos(exentos) {
+    return familias.nuc.map(n => {
+      const personas = misNucleos().filter(x => x !== n).flatMap(x => x.miembros);
+      if (!personas.length) return '';
+      const parejas = personas.some(m => m.rol === 'pareja');
+      return `<details class="quien" data-paga="${esc(n.id)}"><summary>${esc(n.name)}: <span></span></summary>` +
+        (parejas ? '<label class="check"><input type="checkbox" data-parejas><b>No aporta a las parejas</b></label>' : '') +
+        `<div class="g">${personas.map(m => `<label class="check"><input type="checkbox" data-e="${esc(m.id)}"${m.rol === 'pareja' ? ' data-par' : ''}${(exentos[m.id] || []).includes(n.id) ? ' checked' : ''}>${esc(m.name)}${m.rol === 'pareja' ? ' (pareja)' : ''}</label>`).join('')}</div></details>`;
+    }).join('');
+  }
+  // Escribe los textos que dependen de las casillas y los valores.
+  function refrescar() {
+    document.querySelectorAll('#caja .quien').forEach(q => {
+      const no = q.querySelectorAll('[data-e]:checked').length, par = [...q.querySelectorAll('[data-par]')], t = q.querySelector('[data-parejas]');
+      q.querySelector('summary span').textContent = no ? `no aporta a ${no}` : 'aporta a todos';
+      if (t) { const si = par.filter(x => x.checked).length; t.checked = si === par.length; t.indeterminate = si > 0 && si < par.length; }
+    });
+    const { exentos } = leer();
+    document.querySelectorAll('#caja [data-v]').forEach(i => {
+      const n = Logica.pagadores(familias, i.dataset.v, exentos).length, v = pesos(i.value);
+      i.nextElementSibling.textContent = !n ? 'Nadie aporta para este regalo' : `Pagan ${n}` + (v ? `: ${fmt(v / n)} cada uno` : '');
+      i.nextElementSibling.className = n ? '' : 'bad';
+    });
+  }
+  $('#caja').addEventListener('input', e => {
+    // Al marcar "parejas" se marcan todas; después se puede desmarcar alguna.
+    if (e.target.matches('[data-parejas]')) e.target.closest('.quien').querySelectorAll('[data-par]').forEach(x => { x.checked = e.target.checked; });
+    refrescar();
+  });
+
+  function pintarCaja({ valores, aportes, exentos }) {
+    const campo = (t, id, n, v) => `<label>${esc(n)}<input type="number" inputmode="numeric" min="0" step="1" data-${t}="${esc(id)}" value="${pesos(v) || ''}">${t === 'v' ? '<small></small>' : ''}</label>`;
+    $('#caja').innerHTML = misNucleos().map(n =>
       `<fieldset><legend>Regalos para ${esc(n.name)}</legend><div class="g">${n.miembros.map(m => campo('v', m.id, m.name, valores[m.id])).join('')}</div>
        <div class="puso">${campo('a', n.id, 'Cuánto puso ' + n.name + ' comprando regalos', aportes[n.id])}</div></fieldset>`).join('') +
+      `<fieldset><legend>Quién no aporta</legend><p class="soft">Marca las personas a las que un núcleo no les aporta. Su parte se divide en partes iguales entre los demás.</p>${bloqueExentos(exentos)}</fieldset>` +
       `<p class="soft">“Guardar” solo guarda el paquete cifrado. “Publicar” envía las sumas para que la familia vea cuánto devolver.</p>
        <div class="r"><button class="p">Guardar cifrado</button><button type="button" data-x="publicar">Publicar cuentas</button><button type="button" data-x="retirar">Retirar lo publicado</button></div>`;
-    $('#caja').hidden = false;
+    $('#caja').hidden = false; refrescar();
   }
   function leer() {
-    const d = { valores: {}, aportes: {} };
+    const d = { valores: {}, aportes: {}, exentos: {} };
     document.querySelectorAll('#caja [data-v]').forEach(i => { if (pesos(i.value)) d.valores[i.dataset.v] = pesos(i.value); });
     document.querySelectorAll('#caja [data-a]').forEach(i => { if (pesos(i.value)) d.aportes[i.dataset.a] = pesos(i.value); });
+    document.querySelectorAll('#caja [data-e]:checked').forEach(i => { (d.exentos[i.dataset.e] ??= []).push(i.closest('.quien').dataset.paga); });
     return d;
   }
   const cambio = () => abierta && JSON.stringify(leer()) !== JSON.stringify(abierta.datos);
@@ -104,12 +141,37 @@
       const faltan = [...document.querySelectorAll('#caja [data-v]')].filter(i => !pesos(i.value)).length;
       if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = faltan ? `Publicar aunque faltan ${faltan} regalos` : 'Sí, publicar las sumas'; return; }
       delete b.dataset.ok; b.textContent = 'Publicar cuentas';
-      const { cuotas, total, sinPagador } = Logica.cuotasParciales(familias, leer().valores);
-      if (sinPagador.length) return di('Nadie paga el regalo de ' + sinPagador.join(', ') + '. Revisa las exenciones.', 1);
+      const ahora = leer(), { cuotas, total, sinPagador } = Logica.cuotasParciales(familias, ahora.valores, ahora.exentos);
+      if (sinPagador.length) return di('Nadie paga el regalo de ' + sinPagador.join(', ') + '. Revisa “Quién no aporta”.', 1);
       const d = await guardar();
       await pedir(db.from('publicado').upsert({ rol: sesion.rol, total, cuotas, aportes: d.aportes }));
       await pintarCuentas(); di('Publicado.');
     } catch { di('No se pudo completar. Revisa la conexión.', 1); }
+  });
+
+  // ---------- Exportar e importar ----------
+  // El archivo es la caja cifrada: { app, sal, iv, ct }. Se puede guardar o
+  // enviar sin revelar nada, porque la llave sale de la frase.
+  $('#exportar').addEventListener('click', async () => {
+    try {
+      const paquete = await Cifrado.cifrar(abierta.k, leer());
+      const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'regalos-en-secreto', sal: abierta.sal, ...paquete }, null, 1)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = `regalos-${sesion.rol}.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000); di('Archivo descargado. Para usarlo necesitas tu frase secreta.');
+    } catch { di('No se pudo crear el archivo.', 1); }
+  });
+  $('#importar').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('button');
+    b.disabled = true; di('Leyendo…');
+    try {
+      let p; try { p = JSON.parse(await f.elements.archivo.files[0].text()); } catch { return di('Ese archivo no es un JSON.', 1); }
+      if (p?.app !== 'regalos-en-secreto') return di('Ese JSON no salió de esta página.', 1);
+      let d; try { d = await Cifrado.descifrar(await Cifrado.llave(f.elements.frase.value, p.sal), p); } catch { return di('Esa no es la frase con la que se exportó.', 1); }
+      // Solo entra lo que me toca cargar a mí.
+      const mias = misNucleos().flatMap(n => n.miembros.map(m => m.id)), hay = Object.keys(d.valores || {});
+      if (hay.length && !hay.some(id => mias.includes(id))) return di('Ese archivo es de otro cargador.', 1);
+      pintarCaja({ ...cajaVacia(), ...d }); f.reset(); di('Archivo cargado. Revísalo y pulsa “Guardar cifrado”.');
+    } finally { b.disabled = false; }
   });
 
   // ---------- Cambiar claves ----------
@@ -149,8 +211,8 @@
   // ---------- Salir (a mano, o sola tras 10 minutos sin uso) ----------
   async function salir(texto = '') {
     clearTimeout(reloj); sesion = familias = caja = abierta = null; correo = huella = '';
-    $('#cambia-pass').reset(); $('#cambia-frase').reset(); $('#claves').open = false;
-    $('#caja').innerHTML = ''; ['#caja', '#abrir', '#cuentas', '#salir', '#hola', '#claves'].forEach(s => { $(s).hidden = true; });
+    $('#cambia-pass').reset(); $('#cambia-frase').reset(); $('#importar').reset(); $('#claves').open = $('#copia').open = false; Tablero.borrar();
+    $('#caja').innerHTML = ''; ['#caja', '#abrir', '#cuentas', '#salir', '#hola', '#claves', '#copia'].forEach(s => { $(s).hidden = true; });
     $('#entrar').hidden = false; $('#total').textContent = 'Oculto'; $('#estado').textContent = 'Entra para ver las cuentas.'; di(texto);
     await db.auth.signOut({ scope: 'local' });   // "local": no saca a los demás que usan la cuenta familia
   }
